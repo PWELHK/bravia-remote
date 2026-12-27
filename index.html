@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Bravia Remote</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #1a1d24;
+    --text: #e8eaed;
+    --muted: #9aa0a6;
+    --accent: #4c8bf5;
+    --danger: #e53935;
+    --ok: #34a853;
+    --btn: #2a2f38;
+    --btn-hover: #3a404a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .container { max-width: 420px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 8px 0 4px; font-weight: 600; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .security-note {
+    background: #2c2416;
+    border: 1px solid #5c4a1f;
+    color: #f9d56e;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.4;
+    margin-bottom: 16px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input {
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid #333;
+    background: #12151a;
+    color: var(--text);
+    font-size: 16px;
+    margin-bottom: 10px;
+  }
+  button, .btn {
+    background: var(--btn);
+    color: var(--text);
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.1s;
+  }
+  button:active, .btn:active { background: var(--btn-hover); transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-danger { background: var(--danger); }
+  .grid {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-4 { grid-template-columns: repeat(4, 1fr); }
+  .dpad {
+    display: grid;
+    grid-template-areas:
+      ". up ."
+      "left ok right"
+      ". down .";
+    gap: 8px;
+    justify-items: center;
+    margin: 8px 0;
+  }
+  .dpad .up { grid-area: up; }
+  .dpad .down { grid-area: down; }
+  .dpad .left { grid-area: left; }
+  .dpad .right { grid-area: right; }
+  .dpad .ok { grid-area: ok; }
+  .dpad button {
+    width: 68px;
+    height: 68px;
+    font-size: 20px;
+    border-radius: 50%;
+  }
+  .dpad .ok { background: var(--accent); }
+  .vol-row {
+    display: flex;
+    gap: 8px;
+  }
+  .vol-row button { flex: 1; height: 56px; font-size: 18px; }
+  .status {
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+    min-height: 18px;
+    margin-top: 8px;
+  }
+  .status.ok { color: var(--ok); }
+  .status.err { color: #ff6b6b; }
+  .hidden { display: none; }
+  .small-btns button { height: 48px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Bravia Remote</h1>
+  <div class="subtitle">Local network only • BRAVIA BF1</div>
+
+  <div class="security-note">
+    <strong>Security:</strong> This page talks only to your TV on the local Wi-Fi. Credentials are stored only in this browser (localStorage). Never expose the TV’s port 80 to the internet. Use a strong Pre-Shared Key.
+  </div>
+
+  <div class="card" id="setup">
+    <label>TV IP address</label>
+    <input type="text" id="ip" placeholder="192.168.1.xx" inputmode="decimal">
+    <label>Pre-Shared Key (PSK)</label>
+    <input type="password" id="psk" placeholder="Your PSK" autocomplete="off">
+    <button class="btn-primary" style="width:100%;height:48px;" onclick="saveAndConnect()">Connect & Save</button>
+    <div class="status" id="setupStatus"></div>
+  </div>
+
+  <div id="remote" class="hidden">
+    <div class="vol-row">
+      <button onclick="sendIR('VolumeDown')">Vol −</button>
+      <button onclick="sendIR('Mute')">Mute</button>
+      <button onclick="sendIR('VolumeUp')">Vol +</button>
+    </div>
+
+    <div class="dpad">
+      <button class="up" onclick="sendIR('Up')">▲</button>
+      <button class="left" onclick="sendIR('Left')">◀</button>
+      <button class="ok" onclick="sendIR('Confirm')">OK</button>
+      <button class="right" onclick="sendIR('Right')">▶</button>
+      <button class="down" onclick="sendIR('Down')">▼</button>
+    </div>
+
+    <div class="grid grid-3 small-btns">
+      <button onclick="sendIR('Home')">Home</button>
+      <button onclick="sendIR('Back')">Back</button>
+      <button onclick="sendIR('Options')">Options</button>
+      <button onclick="sendIR('Input')">Input</button>
+      <button onclick="sendIR('Hdmi1')">HDMI 1</button>
+      <button onclick="sendIR('Hdmi2')">HDMI 2</button>
+    </div>
+
+    <div class="grid grid-4 small-btns">
+      <button onclick="sendIR('Num1')">1</button>
+      <button onclick="sendIR('Num2')">2</button>
+      <button onclick="sendIR('Num3')">3</button>
+      <button onclick="sendIR('Num4')">4</button>
+      <button onclick="sendIR('Num5')">5</button>
+      <button onclick="sendIR('Num6')">6</button>
+      <button onclick="sendIR('Num7')">7</button>
+      <button onclick="sendIR('Num8')">8</button>
+      <button onclick="sendIR('Num9')">9</button>
+      <button onclick="sendIR('Num0')">0</button>
+      <button onclick="powerOn()">Power On</button>
+      <button class="btn-danger" onclick="powerOff()">Power Off</button>
+    </div>
+
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button style="flex:1;" onclick="showSetup()">Change IP / PSK</button>
+      <button style="flex:1; background:#5a2a2a;" onclick="clearCreds()">Clear Saved</button>
+    </div>
+    <div class="status" id="remoteStatus"></div>
+  </div>
+</div>
+
+<script>
+const IRCC = {
+  Power: "AAAAAQAAAAEAAAAVAw==",
+  PowerOff: "AAAAAQAAAAEAAAAvAw==",
+  Input: "AAAAAQAAAAEAAAAlAw==",
+  Hdmi1: "AAAAAgAAABoAAABaAw==",
+  Hdmi2: "AAAAAgAAABoAAABbAw==",
+  Hdmi3: "AAAAAgAAABoAAABcAw==",
+  Hdmi4: "AAAAAgAAABoAAABdAw==",
+  Up: "AAAAAQAAAAEAAAB0Aw==",
+  Down: "AAAAAQAAAAEAAAB1Aw==",
+  Left: "AAAAAQAAAAEAAAA0Aw==",
+  Right: "AAAAAQAAAAEAAAAzAw==",
+  Confirm: "AAAAAQAAAAEAAABlAw==",
+  Home: "AAAAAQAAAAEAAABgAw==",
+  Back: "AAAAAgAAAJcAAAAjAw==",
+  Options: "AAAAAgAAAJcAAAA2Aw==",
+  VolumeUp: "AAAAAQAAAAEAAAASAw==",
+  VolumeDown: "AAAAAQAAAAEAAAATAw==",
+  Mute: "AAAAAQAAAAEAAAAUAw==",
+  Num0: "AAAAAQAAAAEAAAAJAw==",
+  Num1: "AAAAAQAAAAEAAAAAAw==",
+  Num2: "AAAAAQAAAAEAAAABAw==",
+  Num3: "AAAAAQAAAAEAAAACAw==",
+  Num4: "AAAAAQAAAAEAAAADAw==",
+  Num5: "AAAAAQAAAAEAAAAEAw==",
+  Num6: "AAAAAQAAAAEAAAAFAw==",
+  Num7: "AAAAAQAAAAEAAAAGAw==",
+  Num8: "AAAAAQAAAAEAAAAHAw==",
+  Num9: "AAAAAQAAAAEAAAAIAw==",
+};
+
+function getIP() { return localStorage.getItem("bravia_ip") || ""; }
+function getPSK() { return localStorage.getItem("bravia_psk") || ""; }
+
+function saveAndConnect() {
+  const ip = document.getElementById("ip").value.trim();
+  const psk = document.getElementById("psk").value;
+  if (!ip || !psk) {
+    setStatus("setupStatus", "Enter both IP and PSK", "err");
+    return;
+  }
+  localStorage.setItem("bravia_ip", ip);
+  localStorage.setItem("bravia_psk", psk);
+  document.getElementById("setup").classList.add("hidden");
+  document.getElementById("remote").classList.remove("hidden");
+  setStatus("remoteStatus", "Connected (local only)", "ok");
+}
+
+function showSetup() {
+  document.getElementById("ip").value = getIP();
+  document.getElementById("psk").value = getPSK();
+  document.getElementById("remote").classList.add("hidden");
+  document.getElementById("setup").classList.remove("hidden");
+}
+
+function clearCreds() {
+  if (confirm("Clear saved IP and PSK from this browser?")) {
+    localStorage.removeItem("bravia_ip");
+    localStorage.removeItem("bravia_psk");
+    showSetup();
+    setStatus("setupStatus", "Cleared", "ok");
+  }
+}
+
+function setStatus(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = "status" + (type ? " " + type : "");
+  setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 2500);
+}
+
+async function sendIR(name) {
+  const code = IRCC[name];
+  if (!code) return;
+  const ip = getIP();
+  const psk = getPSK();
+  if (!ip || !psk) { showSetup(); return; }
+
+  const soap = `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+  <s:Body>
+    <u:X_SendIRCC xmlns:u="urn:schemas-sony-com:service:IRCC:1">
+      <IRCCCode>${code}</IRCCCode>
+    </u:X_SendIRCC>
+  </s:Body>
+</s:Envelope>`;
+
+  try {
+    const res = await fetch(`http://${ip}/sony/IRCC`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/xml; charset=UTF-8",
+        "SOAPACTION": '"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC"',
+        "X-Auth-PSK": psk
+      },
+      body: soap
+    });
+    if (res.ok) {
+      setStatus("remoteStatus", name + " sent", "ok");
+    } else {
+      setStatus("remoteStatus", "TV returned " + res.status, "err");
+    }
+  } catch (e) {
+    setStatus("remoteStatus", "Cannot reach TV (check IP / Wi-Fi)", "err");
+  }
+}
+
+async function powerOn() {
+  await setPower(true);
+}
+async function powerOff() {
+  await setPower(false);
+}
+
+async function setPower(on) {
+  const ip = getIP();
+  const psk = getPSK();
+  if (!ip || !psk) { showSetup(); return; }
+
+  const body = JSON.stringify({
+    method: "setPowerStatus",
+    id: 1,
+    params: [{ status: on }],
+    version: "1.0"
+  });
+
+  try {
+    const res = await fetch(`http://${ip}/sony/system`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Auth-PSK": psk
+      },
+      body
+    });
+    if (res.ok) {
+      setStatus("remoteStatus", on ? "Power On sent" : "Power Off sent", "ok");
+    } else {
+      setStatus("remoteStatus", "Power command failed (" + res.status + ")", "err");
+    }
+  } catch (e) {
+    setStatus("remoteStatus", "Cannot reach TV", "err");
+  }
+}
+
+window.addEventListener("load", () => {
+  if (getIP() && getPSK()) {
+    document.getElementById("setup").classList.add("hidden");
+    document.getElementById("remote").classList.remove("hidden");
+  } else {
+    document.getElementById("ip").value = getIP();
+  }
+});
+</script>
+</body>
+</html>
